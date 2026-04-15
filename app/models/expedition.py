@@ -1,0 +1,40 @@
+import datetime
+import enum
+from typing import TYPE_CHECKING
+
+from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import Base
+from app.models.mixins import TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.user import User
+
+
+class ExpeditionStatus(enum.Enum):
+    DRAFT = "draft"
+    READY = "ready"
+    ACTIVE = "active"
+    FINISHED = "finished"
+
+
+class Expedition(TimestampMixin, Base):
+    __tablename__ = "expeditions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str]
+    description: Mapped[str] = mapped_column(nullable=True)
+    status: Mapped[ExpeditionStatus] = mapped_column(
+        default=ExpeditionStatus.DRAFT
+    )
+
+    start_at: Mapped[datetime.datetime]
+    end_at: Mapped[datetime.datetime] = mapped_column(nullable=True)
+
+    capacity: Mapped[int] = mapped_column(
+        CheckConstraint("capacity >= 1"), nullable=False
+    )
+
+    chief_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    chief: Mapped["User"] = relationship(back_populates="expeditions")
