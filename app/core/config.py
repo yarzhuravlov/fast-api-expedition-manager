@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     DB_NAME: str
     DB_PASSWORD: str
     DB_PORT: int
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    SECRET_KEY: str
+    ALGORITHM: str = "HS256"
 
     @property
     def DATABASE_URL(self) -> str:

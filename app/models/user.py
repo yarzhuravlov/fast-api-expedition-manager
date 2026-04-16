@@ -24,6 +24,8 @@ class User(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     role: Mapped[UserRole] = mapped_column()
 
+    hashed_password: Mapped[str] = mapped_column(nullable=True)
+
     expeditions: Mapped[list["Expedition"]] = relationship(
         back_populates="chief"
     )
