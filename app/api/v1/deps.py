@@ -1,9 +1,9 @@
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.auth_service import AuthService
 
 
@@ -18,3 +18,15 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def only_chiefs(current_user: CurrentUser) -> User:
+    if current_user.role != UserRole.CHIEF:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User should be chief",
+        )
+    return current_user
+
+
+ChiefUser = Annotated[User, Depends(only_chiefs)]

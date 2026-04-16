@@ -2,7 +2,7 @@ import datetime
 import enum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -29,8 +29,12 @@ class Expedition(TimestampMixin, Base):
         default=ExpeditionStatus.DRAFT
     )
 
-    start_at: Mapped[datetime.datetime]
-    end_at: Mapped[datetime.datetime] = mapped_column(nullable=True)
+    start_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True)
+    )
+    end_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     capacity: Mapped[int] = mapped_column(
         CheckConstraint("capacity >= 1"), nullable=False
