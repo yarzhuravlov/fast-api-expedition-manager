@@ -2,7 +2,7 @@ import asyncio
 
 import typer
 
-from app.core.database import AsyncSessionLocal, get_db
+from app.core.database import AsyncSessionLocal
 from app.core.security import hash_password
 from app.models.user import User, UserRole
 
