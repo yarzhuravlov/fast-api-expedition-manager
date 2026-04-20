@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from app.models.expedition import Expedition
 
 
-class ExpeditionState(enum.Enum):
+class InvitationState(enum.Enum):
     INVITED = "invited"
     CONFIRMED = "confirmed"
 
@@ -30,8 +30,8 @@ class ExpeditionMember(Base):
         back_populates="member_records",
     )
 
-    state: Mapped[ExpeditionState] = mapped_column(
-        default=ExpeditionState.INVITED,
+    state: Mapped[InvitationState] = mapped_column(
+        default=InvitationState.INVITED,
     )
     invited_at: Mapped[datetime.datetime] = mapped_column(
         server_default=func.now()

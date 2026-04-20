@@ -2,10 +2,13 @@ import datetime
 from typing import Any
 
 from httpx import AsyncClient
+import pytest
 
-from app.api.v1 import expedition
-from app.models.expedition import ExpeditionStatus
+from app.models.expedition import Expedition, ExpeditionStatus
+from app.models.expedition_member import InvitationState
 from app.models.user import User
+from app.services.expedition_service import ExpeditionService
+from tests.utils import is_within_range
 
 
 EXPEDITIONS_ENDPOINT = "/v1/expeditions/"
@@ -18,6 +21,28 @@ def create_expedition_data() -> dict[str, Any]:
         "start_at": str(datetime.datetime.now(tz=datetime.UTC)),
         "capacity": 2,
     }
+
+
+@pytest.fixture
+async def expedition(
+    client: AsyncClient,
+    chief_auth_headers: dict[str, str],
+    expedition_service: ExpeditionService,
+) -> Expedition:
+    response = await client.post(
+        EXPEDITIONS_ENDPOINT,
+        json=create_expedition_data(),
+        headers=chief_auth_headers,
+    )
+
+    body = response.json()
+
+    expedition = await expedition_service.get_by_id(body["id"])
+
+    if expedition is None:
+        raise ValueError("Expedition doesn't exists")
+
+    return expedition
 
 
 async def test_chief_can_create_expedition(
@@ -67,3 +92,46 @@ async def test_member_cant_create_expedition(
     )
 
     assert response.status_code == 403
+
+
+async def test_chief_can_add_expedition_member(
+    client: AsyncClient,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    member_user: User,
+):
+    response = await client.post(
+        EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
+        json={"user_id": member_user.id},
+        headers=chief_auth_headers,
+    )
+
+    body = response.json()
+
+    assert body["user_id"] == member_user.id
+    assert body["expedition_id"] == expedition.id
+    assert body["expedition"]["id"] == expedition.id
+    assert body["state"] == InvitationState.INVITED.value
+
+
+async def test_chief_cannot_add_expedition_member_twice(
+    client: AsyncClient,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    member_user: User,
+):
+    response = await client.post(
+        EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
+        json={"user_id": member_user.id},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 201
+
+    response = await client.post(
+        EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
+        json={"user_id": member_user.id},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 409

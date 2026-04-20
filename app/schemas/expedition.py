@@ -16,6 +16,7 @@ class ExpeditionBase(BaseModel):
 
 
 class ExpeditionRead(ExpeditionBase):
+    id: int
     end_at: str | None
     status: ExpeditionStatus
     chief_id: int

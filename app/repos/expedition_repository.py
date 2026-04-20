@@ -1,6 +1,10 @@
 from datetime import datetime
+from typing import Sequence
 
-from app.models.expedition import Expedition
+from sqlalchemy import Result, select, update
+
+from app.models.expedition import Expedition, ExpeditionStatus
+from app.models.expedition_member import ExpeditionMember, InvitationState
 from app.models.user import User
 from app.repos.base import BaseRepository
 
@@ -25,3 +29,59 @@ class ExpeditionRepository(BaseRepository):
 
         self.db.add(expedition)
         return expedition
+
+    async def get_by_id(self, id: int) -> Expedition | None:
+        return await self.db.scalar(
+            select(Expedition).where(Expedition.id == id)
+        )
+
+    async def get_chiefs_expedition(
+        self,
+        expedition: Expedition | int,
+        chief: User | int,
+    ) -> Expedition | None:
+        expedition_id = (
+            expedition if isinstance(expedition, int) else expedition.id
+        )
+        chief_id = chief if isinstance(chief, int) else chief.id
+
+        return await self.db.scalar(
+            select(Expedition).where(
+                Expedition.id == expedition_id,
+                Expedition.chief_id == chief_id,
+            )
+        )
+
+    async def get_members_expeditions(
+        self,
+        member_ids: list[int],
+        exclude_expeditions: list[Expedition | int] | None = None,
+    ) -> Sequence[Expedition]:
+        member_exists_stmt = (
+            select(ExpeditionMember.id)
+            .where(
+                ExpeditionMember.expedition_id == Expedition.id,
+                ExpeditionMember.user_id.in_(member_ids),
+                ExpeditionMember.state == InvitationState.CONFIRMED,
+            )
+            .exists()
+        )
+
+        query = select(Expedition).where(
+            Expedition.status == ExpeditionStatus.ACTIVE,
+            Expedition.id.not_in(
+                exclude_expeditions if exclude_expeditions else []
+            ),
+            member_exists_stmt,
+        )
+
+        return (await self.db.scalars(query)).fetchall()
+
+    async def update_expedition_status(
+        self, expedition: Expedition, new_status: ExpeditionStatus
+    ) -> None:
+        await self.db.execute(
+            update(Expedition)
+            .where(Expedition.id == expedition.id)
+            .values(status=new_status)
+        )

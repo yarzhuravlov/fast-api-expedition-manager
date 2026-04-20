@@ -17,7 +17,10 @@ from app.core.database import get_db
 from app.app import app
 from app.models.base import Base
 from app.models.user import User, UserRole
+from app.repos.expedition_member_repository import ExpeditionMemberRepository
+from app.repos.expedition_repository import ExpeditionRepository
 from app.repos.user_repository import UserRepository
+from app.services.expedition_service import ExpeditionService
 from app.services.user_service import UserService
 
 TEST_DATABASE_URL = settings.TEST_DATABASE_URL
@@ -109,6 +112,17 @@ async def client(
 def user_service(db_session: AsyncSession) -> UserService:
     user_repo = UserRepository(db=db_session)
     return UserService(user_repo=user_repo)
+
+
+@pytest.fixture
+def expedition_service(db_session: AsyncSession):
+    expedition_repo = ExpeditionRepository(db_session)
+    expedition_member_repo = ExpeditionMemberRepository(db_session)
+
+    return ExpeditionService(
+        expedition_repo,
+        expedition_member_repo,
+    )
 
 
 DEFAULT_PASSWORD = "password123"
