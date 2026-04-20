@@ -10,6 +10,7 @@ from app.models.mixins import TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.user import User
+    from app.models.expedition_member import ExpeditionMember
 
 
 class ExpeditionStatus(enum.Enum):
@@ -41,4 +42,16 @@ class Expedition(TimestampMixin, Base):
     )
 
     chief_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    chief: Mapped["User"] = relationship(back_populates="expeditions")
+    chief: Mapped["User"] = relationship(
+        back_populates="expeditions_as_a_chief"
+    )
+
+    member_records: Mapped[list["ExpeditionMember"]] = relationship(
+        back_populates="expedition"
+    )
+
+    expeditions_as_a_member: Mapped[list["User"]] = relationship(
+        secondary="expedition_members",
+        back_populates="expeditions",
+        viewonly=True,
+    )

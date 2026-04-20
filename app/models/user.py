@@ -9,6 +9,7 @@ from app.models.base import Base
 
 if TYPE_CHECKING:
     from app.models.expedition import Expedition
+    from app.models.expedition_member import ExpeditionMember
 
 
 class UserRole(enum.Enum):
@@ -26,6 +27,14 @@ class User(TimestampMixin, Base):
 
     hashed_password: Mapped[str] = mapped_column(nullable=True)
 
-    expeditions: Mapped[list["Expedition"]] = relationship(
+    expeditions_as_a_chief: Mapped[list["Expedition"]] = relationship(
         back_populates="chief"
+    )
+    member_records: Mapped[list["ExpeditionMember"]] = relationship(
+        back_populates="user"
+    )
+    expeditions_as_a_member: Mapped[list["Expedition"]] = relationship(
+        secondary="expedition_members",
+        back_populates="members",
+        viewonly=True,
     )
