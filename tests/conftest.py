@@ -1,4 +1,5 @@
 from typing import AsyncGenerator
+from unittest.mock import DEFAULT
 
 import pytest
 from httpx import AsyncClient, ASGITransport
@@ -110,13 +111,16 @@ def user_service(db_session: AsyncSession) -> UserService:
     return UserService(user_repo=user_repo)
 
 
+DEFAULT_PASSWORD = "password123"
+
+
 @pytest.fixture
 async def chief_user(user_service: UserService) -> User:
     return await user_service.create(
         email="chief@test.com",
         name="Chief User",
         role=UserRole.CHIEF,
-        password="password123",
+        password=DEFAULT_PASSWORD,
     )
 
 
@@ -126,5 +130,34 @@ async def member_user(user_service: UserService) -> User:
         email="member@test.com",
         name="Member User",
         role=UserRole.MEMBER,
-        password="password123",
+        password=DEFAULT_PASSWORD,
     )
+
+
+async def get_auth_headers(
+    client: AsyncClient, user: User, password: str | None = None
+) -> dict[str, str]:
+    response = await client.post(
+        "/v1/auth/login",
+        data={
+            "username": user.email,
+            "password": password or DEFAULT_PASSWORD,
+        },
+    )
+    token = response.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+async def chief_auth_headers(
+    client: AsyncClient, chief_user: User
+) -> dict[str, str]:
+    return await get_auth_headers(client, chief_user)
+
+
+@pytest.fixture
+async def member_auth_headers(
+    client: AsyncClient,
+    member_user: User,
+) -> dict[str, str]:
+    return await get_auth_headers(client, member_user)
