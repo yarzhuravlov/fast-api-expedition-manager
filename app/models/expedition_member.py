@@ -26,7 +26,7 @@ class ExpeditionMember(Base):
     user: Mapped["User"] = relationship(back_populates="member_records")
 
     expedition_id: Mapped[int] = mapped_column(ForeignKey("expeditions.id"))
-    expeditions: Mapped["Expedition"] = relationship(
+    expedition: Mapped["Expedition"] = relationship(
         back_populates="member_records",
     )
 

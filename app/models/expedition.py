@@ -50,8 +50,8 @@ class Expedition(TimestampMixin, Base):
         back_populates="expedition"
     )
 
-    expeditions_as_a_member: Mapped[list["User"]] = relationship(
+    members: Mapped[list["User"]] = relationship(
         secondary="expedition_members",
-        back_populates="expeditions",
+        back_populates="expeditions_as_a_member",
         viewonly=True,
     )
