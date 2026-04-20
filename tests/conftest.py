@@ -1,0 +1,130 @@
+from typing import AsyncGenerator
+
+import pytest
+from httpx import AsyncClient, ASGITransport
+import pytest_asyncio
+from sqlalchemy import NullPool, text
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from app.core.config import settings
+from app.core.database import get_db
+from app.app import app
+from app.models.base import Base
+from app.models.user import User, UserRole
+from app.repos.user_repository import UserRepository
+from app.services.user_service import UserService
+
+TEST_DATABASE_URL = settings.TEST_DATABASE_URL
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def engine() -> AsyncGenerator[AsyncEngine, None]:
+    engine = create_async_engine(
+        TEST_DATABASE_URL,
+        echo=False,
+        poolclass=NullPool,
+    )
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(engine, expire_on_commit=False)
+
+
+async def create_test_db():
+    root_url = TEST_DATABASE_URL.rsplit("/", 1)[0] + "/postgres"
+    root_engine = create_async_engine(root_url, isolation_level="AUTOCOMMIT")
+
+    db_name = settings.TEST_DB_NAME
+
+    async with root_engine.connect() as conn:
+        result = await conn.execute(
+            text(f"SELECT 1 FROM pg_database WHERE datname = '{db_name}'")
+        )
+        exists = result.scalar()
+        if not exists:
+            await conn.execute(text(f"CREATE DATABASE {db_name}"))
+
+    await root_engine.dispose()
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True, loop_scope="session")
+async def setup_db(engine: AsyncEngine):
+    await create_test_db()
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    yield
+
+    await engine.dispose()
+
+    temp_engine = create_async_engine(TEST_DATABASE_URL)
+    async with temp_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+
+    await temp_engine.dispose()
+
+
+@pytest_asyncio.fixture(loop_scope="function")
+async def db_session(
+    engine: AsyncEngine,
+) -> AsyncGenerator[AsyncSession, None]:
+    async with engine.connect() as conn:
+        async with conn.begin() as transaction:
+            async with AsyncSession(
+                bind=conn, expire_on_commit=False
+            ) as session:
+                yield session
+
+                await transaction.rollback()
+
+
+@pytest.fixture
+async def client(
+    db_session: AsyncSession,
+) -> AsyncGenerator[AsyncClient, None]:
+    async def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as ac:
+        yield ac
+
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def user_service(db_session: AsyncSession) -> UserService:
+    user_repo = UserRepository(db=db_session)
+    return UserService(user_repo=user_repo)
+
+
+@pytest.fixture
+async def chief_user(user_service: UserService) -> User:
+    return await user_service.create(
+        email="chief@test.com",
+        name="Chief User",
+        role=UserRole.CHIEF,
+        password="password123",
+    )
+
+
+@pytest.fixture
+async def member_user(user_service: UserService) -> User:
+    return await user_service.create(
+        email="member@test.com",
+        name="Member User",
+        role=UserRole.MEMBER,
+        password="password123",
+    )
