@@ -1,5 +1,3 @@
-from http.client import HTTP_PORT
-import re
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status

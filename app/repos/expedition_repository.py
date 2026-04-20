@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Sequence
 
-from sqlalchemy import Result, select, update
+from sqlalchemy import select, update
 
 from app.models.expedition import Expedition, ExpeditionStatus
 from app.models.expedition_member import ExpeditionMember, InvitationState
