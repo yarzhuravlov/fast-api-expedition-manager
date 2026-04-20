@@ -2,7 +2,7 @@ import datetime
 import enum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -34,9 +34,13 @@ class ExpeditionMember(Base):
         default=InvitationState.INVITED,
     )
     invited_at: Mapped[datetime.datetime] = mapped_column(
-        server_default=func.now()
+        DateTime(timezone=True),
+        server_default=func.now(),
     )
-    confirmed_at: Mapped[datetime.datetime] = mapped_column(nullable=True)
+    confirmed_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
     __table_args__ = (
         UniqueConstraint(

@@ -11,6 +11,7 @@ class ExpeditionMemberBase(BaseModel):
 
 
 class ExpeditionMemberRead(ExpeditionMemberBase):
+    id: int
     expedition_id: int
     state: InvitationState
     invited_at: datetime
@@ -18,3 +19,7 @@ class ExpeditionMemberRead(ExpeditionMemberBase):
 
 class ExpeditionMemberDetails(ExpeditionMemberRead):
     expedition: ExpeditionRead
+
+
+class ExpeditionMemberPartial(BaseModel):
+    state: InvitationState | None = None

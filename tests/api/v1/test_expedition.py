@@ -5,10 +5,10 @@ from httpx import AsyncClient
 import pytest
 
 from app.models.expedition import Expedition, ExpeditionStatus
-from app.models.expedition_member import InvitationState
+from app.models.expedition_member import ExpeditionMember, InvitationState
 from app.models.user import User
+from app.services.expedition_member_service import ExpeditionMemberService
 from app.services.expedition_service import ExpeditionService
-from tests.utils import is_within_range
 
 
 EXPEDITIONS_ENDPOINT = "/v1/expeditions/"
@@ -135,3 +135,85 @@ async def test_chief_cannot_add_expedition_member_twice(
     )
 
     assert response.status_code == 409
+
+
+@pytest.fixture
+async def expedition_member(
+    client: AsyncClient,
+    expedition: Expedition,
+    chief_auth_headers: dict[str, str],
+    member_user: User,
+    expedition_member_service: ExpeditionMemberService,
+) -> ExpeditionMember:
+    response = await client.post(
+        EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
+        json={"user_id": member_user.id},
+        headers=chief_auth_headers,
+    )
+
+    body = response.json()
+
+    expedition_member = await expedition_member_service.get(id=body["id"])
+
+    return expedition_member[0]
+
+
+EXPEDITION_MEMBER_ENDPOINT = "/v1/expedition_members/"
+
+
+async def test_member_can_accept_invitation(
+    client: AsyncClient,
+    expedition_member: ExpeditionMember,
+    member_auth_headers: dict[str, str],
+    expedition_member_service: ExpeditionMemberService,
+):
+    response = await client.patch(
+        f"{EXPEDITION_MEMBER_ENDPOINT}{expedition_member.id}/",
+        json={"state": InvitationState.CONFIRMED.value},
+        headers=member_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    expedition_member_after_update = await expedition_member_service.get(
+        id=expedition_member.id
+    )
+
+    assert expedition_member_after_update[0].state == InvitationState.CONFIRMED
+    assert expedition_member_after_update[0].confirmed_at is not None
+
+
+async def test_member_cant_accept_invitation_twice(
+    client: AsyncClient,
+    expedition_member: ExpeditionMember,
+    member_auth_headers: dict[str, str],
+):
+    response = await client.patch(
+        f"{EXPEDITION_MEMBER_ENDPOINT}{expedition_member.id}/",
+        json={"state": InvitationState.CONFIRMED.value},
+        headers=member_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    response = await client.patch(
+        f"{EXPEDITION_MEMBER_ENDPOINT}{expedition_member.id}/",
+        json={"state": InvitationState.CONFIRMED.value},
+        headers=member_auth_headers,
+    )
+
+    assert response.status_code == 409
+
+
+async def test_chief_cant_accept_invitations(
+    client: AsyncClient,
+    expedition_member: ExpeditionMember,
+    chief_auth_headers: dict[str, str],
+):
+    response = await client.patch(
+        f"{EXPEDITION_MEMBER_ENDPOINT}{expedition_member.id}/",
+        json={"state": InvitationState.CONFIRMED.value},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 403

@@ -1,6 +1,7 @@
+from datetime import UTC, datetime
 from typing import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import joinedload
 
 from app.models.expedition import Expedition
@@ -31,22 +32,29 @@ class ExpeditionMemberRepository(BaseRepository):
 
         return expedition_member
 
-    async def get_expedition_member(
+    async def get(
         self,
-        expedition: Expedition | int,
-        user: User | int,
-    ) -> ExpeditionMember | None:
-        expedition_id = (
-            expedition if isinstance(expedition, int) else expedition.id
-        )
-        user_id = user if isinstance(user, int) else user.id
+        *,
+        id: int | None = None,
+        user: User | int | None = None,
+        expedition: Expedition | int | None = None,
+    ) -> Sequence[ExpeditionMember]:
+        stmt = select(ExpeditionMember)
 
-        return await self.db.scalar(
-            select(ExpeditionMember).where(
-                ExpeditionMember.expedition_id == expedition_id,
-                ExpeditionMember.user_id == user_id,
+        if id is not None:
+            stmt = stmt.where(ExpeditionMember.id == id)
+
+        if user is not None:
+            user_id = user if isinstance(user, int) else user.id
+            stmt = stmt.where(ExpeditionMember.user_id == user_id)
+
+        if expedition is not None:
+            expedition_id = (
+                expedition if isinstance(expedition, int) else expedition.id
             )
-        )
+            stmt = stmt.where(ExpeditionMember.expedition_id == expedition_id)
+
+        return (await self.db.scalars(stmt)).fetchall()
 
     async def get_confirmed_members_of_expedition(
         self, expedition: Expedition | int
@@ -65,3 +73,23 @@ class ExpeditionMemberRepository(BaseRepository):
         )
 
         return (await self.db.scalars(query)).fetchall()
+
+    async def update_status(
+        self,
+        expedition_member: ExpeditionMember | int,
+        new_state: InvitationState,
+    ):
+        expedition_member_id = (
+            expedition_member
+            if isinstance(expedition_member, int)
+            else expedition_member.id
+        )
+        await self.db.execute(
+            update(ExpeditionMember)
+            .where(ExpeditionMember.id == expedition_member_id)
+            .values(
+                state=new_state,
+                confirmed_at=datetime.now(UTC),
+            )
+        )
+        await self.db.flush()

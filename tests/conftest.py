@@ -1,5 +1,4 @@
 from typing import AsyncGenerator
-from unittest.mock import DEFAULT
 
 import pytest
 from httpx import AsyncClient, ASGITransport
@@ -20,6 +19,7 @@ from app.models.user import User, UserRole
 from app.repos.expedition_member_repository import ExpeditionMemberRepository
 from app.repos.expedition_repository import ExpeditionRepository
 from app.repos.user_repository import UserRepository
+from app.services.expedition_member_service import ExpeditionMemberService
 from app.services.expedition_service import ExpeditionService
 from app.services.user_service import UserService
 
@@ -123,6 +123,12 @@ def expedition_service(db_session: AsyncSession):
         expedition_repo,
         expedition_member_repo,
     )
+
+
+@pytest.fixture
+def expedition_member_service(db_session: AsyncSession):
+    expedition_member_repo = ExpeditionMemberRepository(db_session)
+    return ExpeditionMemberService(expedition_member_repo)
 
 
 DEFAULT_PASSWORD = "password123"
