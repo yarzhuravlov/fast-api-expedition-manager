@@ -106,9 +106,10 @@ async def test_chief_can_add_expedition_member(
 ):
     response = await client.post(
         EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
-        json={"user_id": member_user.id},
+        json={"member_email": member_user.email},
         headers=chief_auth_headers,
     )
+    assert response.status_code == 201
 
     body = response.json()
 
@@ -126,7 +127,7 @@ async def test_chief_cannot_add_expedition_member_twice(
 ):
     response = await client.post(
         EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
-        json={"user_id": member_user.id},
+        json={"member_email": member_user.email},
         headers=chief_auth_headers,
     )
 
@@ -134,7 +135,7 @@ async def test_chief_cannot_add_expedition_member_twice(
 
     response = await client.post(
         EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
-        json={"user_id": member_user.id},
+        json={"member_email": member_user.email},
         headers=chief_auth_headers,
     )
 
@@ -151,7 +152,7 @@ async def expedition_member(
 ) -> ExpeditionMember:
     response = await client.post(
         EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
-        json={"user_id": member_user.id},
+        json={"member_email": member_user.email},
         headers=chief_auth_headers,
     )
 
@@ -233,7 +234,7 @@ async def invite_member(
 ) -> int:
     response = await client.post(
         EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
-        json={"user_id": member_user.id},
+        json={"member_email": member_user.email},
         headers=chief_auth_headers,
     )
 

@@ -32,3 +32,6 @@ class UserService:
         await self.user_repo.db.commit()
 
         return user
+
+    async def get_by_email(self, email: str):
+        return await self.user_repo.get_by_email(email)

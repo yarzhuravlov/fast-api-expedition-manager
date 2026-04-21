@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from app.api.v1.deps import ChiefsExpedition, ChiefUser, CurrentUser
+from app.models.user import UserRole
 from app.schemas.expedition import (
     ExpeditionBase,
     ExpeditionDetails,
@@ -10,7 +11,7 @@ from app.schemas.expedition import (
     ExpeditionRead,
 )
 from app.schemas.expedition_member import (
-    ExpeditionMemberBase,
+    CreateExpeditionMember,
     ExpeditionMemberDetails,
 )
 from app.services.expedition_member_service import ExpeditionMemberService
@@ -19,6 +20,7 @@ from app.services.notification_service import (
     NotificationService,
     get_notification_service,
 )
+from app.services.user_service import UserService
 
 
 router = APIRouter(prefix="/expeditions", tags=["expeditions"])
@@ -60,14 +62,34 @@ async def get_expeditions(
 )
 async def add_expedition_member(
     expedition: ChiefsExpedition,
-    expedition_member_data: ExpeditionMemberBase,
+    expedition_member_data: CreateExpeditionMember,
     expedition_member_service: Annotated[ExpeditionMemberService, Depends()],
+    users_service: Annotated[UserService, Depends()],
     background_tasks: BackgroundTasks,
     notifications: NotificationService = Depends(get_notification_service),
 ):
+    new_expedition_member = await users_service.get_by_email(
+        expedition_member_data.member_email
+    )
+
+    if new_expedition_member is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"Member with email '{expedition_member_data.member_email}' "
+                "not found"
+            ),
+        )
+
+    if new_expedition_member.role != UserRole.MEMBER:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only users with member role can be expedition members",
+        )
+
     expedition_member = await expedition_member_service.create(
         expedition=expedition,
-        user=expedition_member_data.user_id,
+        user=new_expedition_member,
     )
 
     background_tasks.add_task(
