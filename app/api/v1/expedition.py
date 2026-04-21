@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from app.api.v1.deps import ChiefsExpedition, ChiefUser
 from app.schemas.expedition import (
@@ -14,6 +14,10 @@ from app.schemas.expedition_member import (
 )
 from app.services.expedition_member_service import ExpeditionMemberService
 from app.services.expedition_service import ExpeditionService
+from app.services.notification_service import (
+    NotificationService,
+    get_notification_service,
+)
 
 
 router = APIRouter(prefix="/expeditions", tags=["expeditions"])
@@ -49,10 +53,17 @@ async def add_expedition_member(
     expedition: ChiefsExpedition,
     expedition_member_data: ExpeditionMemberBase,
     expedition_member_service: Annotated[ExpeditionMemberService, Depends()],
+    background_tasks: BackgroundTasks,
+    notifications: NotificationService = Depends(get_notification_service),
 ):
     expedition_member = await expedition_member_service.create(
         expedition=expedition,
         user=expedition_member_data.user_id,
+    )
+
+    background_tasks.add_task(
+        notifications.notify_new_invitation,
+        expedition_id=expedition.id,
     )
 
     return expedition_member

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import get_db, get_session_factory
 from app.app import app
 from app.models.base import Base
 from app.models.user import User, UserRole
@@ -81,7 +81,11 @@ async def override_db(
         async with session_factory() as session:
             yield session
 
+    def test_get_session_factory():
+        return session_factory
+
     app.dependency_overrides[get_db] = test_get_db
+    app.dependency_overrides[get_session_factory] = test_get_session_factory
     yield
     app.dependency_overrides.clear()
 

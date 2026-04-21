@@ -2,6 +2,8 @@ from datetime import datetime
 from typing import Sequence
 
 from sqlalchemy import select, update
+from sqlalchemy.orm import selectinload
+from sqlalchemy.sql.base import ExecutableOption
 
 from app.models.expedition import Expedition, ExpeditionStatus
 from app.models.expedition_member import ExpeditionMember, InvitationState
@@ -30,10 +32,20 @@ class ExpeditionRepository(BaseRepository):
         self.db.add(expedition)
         return expedition
 
-    async def get_by_id(self, id: int) -> Expedition | None:
-        return await self.db.scalar(
-            select(Expedition).where(Expedition.id == id)
-        )
+    async def get_by_id(
+        self, id: int, *, load_members: bool = False
+    ) -> Expedition | None:
+        options: list[ExecutableOption] = []
+
+        if load_members:
+            options.append(selectinload(Expedition.members))
+
+        stmt = select(Expedition).where(Expedition.id == id)
+
+        if options:
+            stmt = stmt.options(*options)
+
+        return await self.db.scalar(stmt)
 
     async def lock_for_update(self, expedition_ids: list[int]):
         await self.db.execute(
