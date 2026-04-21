@@ -7,6 +7,7 @@ from app.models.expedition import Expedition, ExpeditionStatus
 from app.models.user import User
 from app.repos.expedition_member_repository import ExpeditionMemberRepository
 from app.repos.expedition_repository import ExpeditionRepository
+from app.repos.user_repository import UserRepository
 
 
 class ExpeditionService:
@@ -17,9 +18,11 @@ class ExpeditionService:
             ExpeditionMemberRepository,
             Depends(),
         ],
+        user_repo: Annotated[UserRepository, Depends()],
     ) -> None:
         self.expedition_repo = expedition_repo
         self.expedition_member_repo = expedition_member_repo
+        self.user_repo = user_repo
 
     async def create(
         self,
@@ -28,7 +31,7 @@ class ExpeditionService:
         start_at: datetime,
         capacity: int,
         chief: User,
-        description: str | None,
+        description: str | None = None,
     ) -> Expedition:
         expedition = self.expedition_repo.create(
             title=title,
@@ -84,6 +87,12 @@ class ExpeditionService:
             expedition
         )
 
+        user_ids = [
+            expedition_member.user_id
+            for expedition_member in confirmed_expedition_members
+        ]
+        await self.user_repo.lock_for_update(user_ids)
+
         confirmed_members_count = len(confirmed_expedition_members)
 
         if confirmed_members_count < 2:
@@ -102,10 +111,7 @@ class ExpeditionService:
 
         if len(
             await self.expedition_repo.get_members_expeditions(
-                member_ids=[
-                    expedition_member.user.id
-                    for expedition_member in confirmed_expedition_members
-                ],
+                member_ids=user_ids,
                 exclude_expeditions=[expedition.id],
             ),
         ):

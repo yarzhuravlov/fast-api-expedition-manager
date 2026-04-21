@@ -453,3 +453,148 @@ async def test_expedition_status_rules(
         response.json()["detail"]
         == "Expedition have too much confirmed members: 3 and capacity is 2"
     )
+
+
+async def test_if_confirmed_members_in_active_expedition(
+    client: AsyncClient,
+    chief_user: User,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    user_service: UserService,
+    expedition_service: ExpeditionService,
+):
+    expedition_2 = await expedition_service.create(
+        title="Exp 2",
+        start_at=datetime.datetime.now(tz=datetime.UTC),
+        capacity=2,
+        chief=chief_user,
+    )
+
+    member_1, member_2 = await create_n_members(user_service, 2)
+
+    (
+        expedition_member_1,
+        expedition_member_2,
+        expedition_2_member_1,
+        expedition_2_member_2,
+    ) = await asyncio.gather(
+        invite_member(client, chief_auth_headers, expedition, member_1),
+        invite_member(client, chief_auth_headers, expedition, member_2),
+        invite_member(client, chief_auth_headers, expedition_2, member_1),
+        invite_member(client, chief_auth_headers, expedition_2, member_2),
+    )
+
+    await asyncio.gather(
+        accept_invitation(expedition_member_1, client, member_1),
+        accept_invitation(expedition_member_2, client, member_2),
+        accept_invitation(expedition_2_member_1, client, member_1),
+        accept_invitation(expedition_2_member_2, client, member_2),
+    )
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={"status": ExpeditionStatus.READY.value},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={"status": ExpeditionStatus.ACTIVE.value},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition_2.id}/",
+        json={"status": ExpeditionStatus.READY.value},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition_2.id}/",
+        json={"status": ExpeditionStatus.ACTIVE.value},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 400
+    assert (
+        response.json()["detail"]
+        == "Some members of the expedition have active one right now"
+    )
+
+
+async def test_cannot_made_two_expeditions_with_members_active_simultaneously(
+    client: AsyncClient,
+    chief_user: User,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    user_service: UserService,
+    expedition_service: ExpeditionService,
+):
+    expedition_2 = await expedition_service.create(
+        title="Exp 2",
+        start_at=datetime.datetime.now(tz=datetime.UTC),
+        capacity=2,
+        chief=chief_user,
+    )
+
+    member_1, member_2 = await create_n_members(user_service, 2)
+
+    (
+        expedition_member_1,
+        expedition_member_2,
+        expedition_2_member_1,
+        expedition_2_member_2,
+    ) = await asyncio.gather(
+        invite_member(client, chief_auth_headers, expedition, member_1),
+        invite_member(client, chief_auth_headers, expedition, member_2),
+        invite_member(client, chief_auth_headers, expedition_2, member_1),
+        invite_member(client, chief_auth_headers, expedition_2, member_2),
+    )
+
+    await asyncio.gather(
+        accept_invitation(expedition_member_1, client, member_1),
+        accept_invitation(expedition_member_2, client, member_2),
+        accept_invitation(expedition_2_member_1, client, member_1),
+        accept_invitation(expedition_2_member_2, client, member_2),
+    )
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={"status": ExpeditionStatus.READY.value},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition_2.id}/",
+        json={"status": ExpeditionStatus.READY.value},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    responses = await asyncio.gather(
+        client.patch(
+            f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+            json={"status": ExpeditionStatus.ACTIVE.value},
+            headers=chief_auth_headers,
+        ),
+        client.patch(
+            f"{EXPEDITIONS_ENDPOINT}{expedition_2.id}/",
+            json={"status": ExpeditionStatus.ACTIVE.value},
+            headers=chief_auth_headers,
+        ),
+    )
+
+    status_codes = [r.status_code for r in responses]
+
+    assert len(status_codes) == 2
+    assert 200 in status_codes
+    assert 400 in status_codes

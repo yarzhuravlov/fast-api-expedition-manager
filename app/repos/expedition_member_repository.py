@@ -76,13 +76,9 @@ class ExpeditionMemberRepository(BaseRepository):
             expedition if isinstance(expedition, int) else expedition.id
         )
 
-        query = (
-            select(ExpeditionMember)
-            .where(
-                ExpeditionMember.expedition_id == expedition_id,
-                ExpeditionMember.state == InvitationState.CONFIRMED,
-            )
-            .options(joinedload(ExpeditionMember.user))
+        query = select(ExpeditionMember).where(
+            ExpeditionMember.expedition_id == expedition_id,
+            ExpeditionMember.state == InvitationState.CONFIRMED,
         )
 
         return (await self.db.scalars(query)).fetchall()

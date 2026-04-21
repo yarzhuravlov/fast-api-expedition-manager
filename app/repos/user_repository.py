@@ -32,3 +32,11 @@ class UserRepository(BaseRepository):
     async def get_by_id(self, id: int) -> User | None:
         result = await self.db.execute(select(User).where(User.id == id))
         return result.scalar_one_or_none()
+
+    async def lock_for_update(self, user_ids: list[int]) -> None:
+        await self.db.execute(
+            select(User)
+            .where(User.id.in_(user_ids))
+            .with_for_update()
+            .order_by(User.id)
+        )

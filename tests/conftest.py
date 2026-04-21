@@ -121,6 +121,7 @@ def expedition_service(db_session: AsyncSession) -> ExpeditionService:
     return ExpeditionService(
         ExpeditionRepository(db_session),
         ExpeditionMemberRepository(db_session),
+        UserRepository(db=db_session),
     )
 
 
