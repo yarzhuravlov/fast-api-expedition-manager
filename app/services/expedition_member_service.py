@@ -76,3 +76,5 @@ class ExpeditionMemberService:
         await self.expedition_member_repo.update_status(
             expedition_member, new_state
         )
+
+        await self.expedition_member_repo.db.commit()
