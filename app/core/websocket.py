@@ -1,6 +1,6 @@
 import asyncio
 import json
-from typing import Any
+from typing import Any, Iterable
 
 from fastapi import WebSocket
 
@@ -37,7 +37,7 @@ class ConnectionManager:
                 self.disconnect(user_id)
 
     async def broadcast_to_users(
-        self, user_ids: list[int], event: str, data: dict[str, Any]
+        self, user_ids: Iterable[int], event: str, data: dict[str, Any]
     ):
         text: str = json.dumps(
             {

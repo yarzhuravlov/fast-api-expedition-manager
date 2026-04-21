@@ -71,16 +71,27 @@ async def add_expedition_member(
 
 @router.patch(
     "/{expedition_id}/",
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 async def update_expedition(
     expedition: ChiefsExpedition,
     expedition_data: ExpeditionPartial,
     expedition_service: Annotated[ExpeditionService, Depends()],
+    background_tasks: BackgroundTasks,
+    notification_service: NotificationService = Depends(
+        get_notification_service
+    ),
 ):
     if expedition_data.status:
         await expedition_service.update_expedition_status(
             expedition=expedition, new_status=expedition_data.status
         )
+
+        background_tasks.add_task(
+            notification_service.notify_expedition_status_changed,
+            expedition_id=expedition.id,
+        )
+
     else:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
