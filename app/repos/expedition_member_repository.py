@@ -2,7 +2,8 @@ from datetime import UTC, datetime
 from typing import Sequence
 
 from sqlalchemy import select, update
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.sql.base import ExecutableOption
 
 from app.models.expedition import Expedition
 from app.models.expedition_member import ExpeditionMember, InvitationState
@@ -38,6 +39,8 @@ class ExpeditionMemberRepository(BaseRepository):
         id: int | None = None,
         user: User | int | None = None,
         expedition: Expedition | int | None = None,
+        load_user: bool = False,
+        load_expedition: bool = False,
     ) -> Sequence[ExpeditionMember]:
         stmt = select(ExpeditionMember)
 
@@ -53,6 +56,16 @@ class ExpeditionMemberRepository(BaseRepository):
                 expedition if isinstance(expedition, int) else expedition.id
             )
             stmt = stmt.where(ExpeditionMember.expedition_id == expedition_id)
+
+        options: list[ExecutableOption] = []
+        if load_user:
+            options.append(selectinload(ExpeditionMember.user))
+
+        if load_expedition:
+            options.append(selectinload(ExpeditionMember.expedition))
+
+        if options:
+            stmt = stmt.options(*options)
 
         return (await self.db.scalars(stmt)).fetchall()
 

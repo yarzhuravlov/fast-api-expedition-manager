@@ -1,14 +1,18 @@
+import asyncio
 import datetime
 from typing import Any
 
 from httpx import AsyncClient
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.expedition import Expedition, ExpeditionStatus
 from app.models.expedition_member import ExpeditionMember, InvitationState
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.expedition_member_service import ExpeditionMemberService
 from app.services.expedition_service import ExpeditionService
+from app.services.user_service import UserService
+from tests.conftest import DEFAULT_PASSWORD, get_auth_headers
 
 
 EXPEDITIONS_ENDPOINT = "/v1/expeditions/"
@@ -166,6 +170,7 @@ async def test_member_can_accept_invitation(
     expedition_member: ExpeditionMember,
     member_auth_headers: dict[str, str],
     expedition_member_service: ExpeditionMemberService,
+    session_factory: async_sessionmaker[AsyncSession],
 ):
     response = await client.patch(
         f"{EXPEDITION_MEMBER_ENDPOINT}{expedition_member.id}/",
@@ -175,12 +180,13 @@ async def test_member_can_accept_invitation(
 
     assert response.status_code == 200
 
-    expedition_member_after_update = await expedition_member_service.get(
-        id=expedition_member.id
-    )
-
-    assert expedition_member_after_update[0].state == InvitationState.CONFIRMED
-    assert expedition_member_after_update[0].confirmed_at is not None
+    async with session_factory() as fresh_session:
+        result = await fresh_session.get(
+            ExpeditionMember, expedition_member.id
+        )
+        assert result is not None
+        assert result.state == InvitationState.CONFIRMED
+        assert result.confirmed_at is not None
 
 
 async def test_member_cant_accept_invitation_twice(
@@ -217,3 +223,233 @@ async def test_chief_cant_accept_invitations(
     )
 
     assert response.status_code == 403
+
+
+async def invite_member(
+    client: AsyncClient,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    member_user: User,
+) -> int:
+    response = await client.post(
+        EXPEDITIONS_ENDPOINT + f"{expedition.id}/expedition_members/",
+        json={"user_id": member_user.id},
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 201
+
+    body = response.json()
+
+    return body["id"]
+
+
+async def accept_invitation(
+    expedition_member_id: int,
+    client: AsyncClient,
+    member_user: User,
+):
+    member_auth_headers = await get_auth_headers(client, member_user)
+
+    response = await client.patch(
+        f"{EXPEDITION_MEMBER_ENDPOINT}{expedition_member_id}/",
+        json={"state": InvitationState.CONFIRMED.value},
+        headers=member_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+
+async def create_n_members(user_service: UserService, n: int) -> list[User]:
+    members: list[User] = []
+
+    for i in range(n):
+        member = await user_service.create(
+            email=f"member{i + 1}@test.com",
+            name=f"member{i+1}",
+            role=UserRole.MEMBER,
+            password=DEFAULT_PASSWORD,
+        )
+        members.append(member)
+
+    return members
+
+
+async def test_chief_can_update_expedition_status(
+    client: AsyncClient,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    user_service: UserService,
+):
+    member1, member2 = await create_n_members(user_service, 2)
+
+    expedition_member_id_1 = await invite_member(
+        client,
+        chief_auth_headers,
+        expedition,
+        member1,
+    )
+
+    expedition_member_id_2 = await invite_member(
+        client,
+        chief_auth_headers,
+        expedition,
+        member2,
+    )
+
+    await asyncio.gather(
+        accept_invitation(expedition_member_id_1, client, member1),
+        accept_invitation(expedition_member_id_2, client, member2),
+    )
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.READY.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.ACTIVE.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.FINISHED.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+
+async def test_expedition_status_rules(
+    client: AsyncClient,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    user_service: UserService,
+):
+    # expedition status cannot be changed to DRAFT
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.DRAFT.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 400
+
+    # expedition status cannot be changed from DRAFT to ACTIVE or FINISHED
+
+    responses = await asyncio.gather(
+        client.patch(
+            f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+            json={
+                "status": ExpeditionStatus.ACTIVE.value,
+            },
+            headers=chief_auth_headers,
+        ),
+        client.patch(
+            f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+            json={
+                "status": ExpeditionStatus.FINISHED.value,
+            },
+            headers=chief_auth_headers,
+        ),
+    )
+
+    assert responses[0].status_code == 400
+    assert responses[1].status_code == 400
+
+    # change expedition status to READY
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.READY.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    # expedition status cannot be changed to FINISHED from READY
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.FINISHED.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 400
+
+    # expedition status cannot be changed to ACTIVE when less than 2 confirmed members
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.ACTIVE.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 400
+
+    member1, member2, member3 = await create_n_members(user_service, 3)
+    expedition_member_1, expedition_member_2, expedition_member_3 = (
+        await asyncio.gather(
+            invite_member(client, chief_auth_headers, expedition, member1),
+            invite_member(client, chief_auth_headers, expedition, member2),
+            invite_member(client, chief_auth_headers, expedition, member3),
+        )
+    )
+
+    await accept_invitation(expedition_member_1, client, member1)
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.ACTIVE.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 400
+    assert (
+        response.json()["detail"]
+        == "Expedition should have at least 2 confirmed members"
+    )
+
+    # cannot be changed to ACTIVE when confirmed > capacity
+
+    await asyncio.gather(
+        accept_invitation(expedition_member_2, client, member2),
+        accept_invitation(expedition_member_3, client, member3),
+    )
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.ACTIVE.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 400
+    assert (
+        response.json()["detail"]
+        == "Expedition have too much confirmed members: 3 and capacity is 2"
+    )

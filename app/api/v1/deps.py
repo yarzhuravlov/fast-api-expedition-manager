@@ -78,6 +78,7 @@ async def members_invitation(
     expedition_members = await expedition_member_service.get(
         id=expedition_member_id,
         user=member,
+        load_expedition=True,
     )
 
     if not expedition_members:

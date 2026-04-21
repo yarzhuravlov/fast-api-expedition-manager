@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 
 from app.models.expedition import Expedition, ExpeditionStatus
 from app.models.user import User
@@ -55,7 +55,16 @@ class ExpeditionService:
     async def update_expedition_status(
         self, *, expedition: Expedition, new_status: ExpeditionStatus
     ) -> None:
-        await self._validate_expedition_status_update(expedition, new_status)
+        try:
+            await self._validate_expedition_status_update(
+                expedition, new_status
+            )
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e),
+            )
+
         await self.expedition_repo.update_expedition_status(
             expedition, new_status
         )
@@ -113,7 +122,7 @@ class ExpeditionService:
             raise ValueError("Expedition cannot be moved to status DRAFT")
 
         if new_status == ExpeditionStatus.READY:
-            if from_status not in {
+            if from_status in {
                 ExpeditionStatus.ACTIVE,
                 ExpeditionStatus.FINISHED,
             }:

@@ -1,9 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.v1.deps import ChiefsExpedition, ChiefUser
-from app.schemas.expedition import ExpeditionBase, ExpeditionDetails
+from app.schemas.expedition import (
+    ExpeditionBase,
+    ExpeditionDetails,
+    ExpeditionPartial,
+)
 from app.schemas.expedition_member import (
     ExpeditionMemberBase,
     ExpeditionMemberDetails,
@@ -52,3 +56,22 @@ async def add_expedition_member(
     )
 
     return expedition_member
+
+
+@router.patch(
+    "/{expedition_id}/",
+)
+async def update_expedition(
+    expedition: ChiefsExpedition,
+    expedition_data: ExpeditionPartial,
+    expedition_service: Annotated[ExpeditionService, Depends()],
+):
+    if expedition_data.status:
+        await expedition_service.update_expedition_status(
+            expedition=expedition, new_status=expedition_data.status
+        )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only status field can be updated",
+        )

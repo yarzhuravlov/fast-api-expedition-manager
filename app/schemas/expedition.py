@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -24,3 +25,7 @@ class ExpeditionRead(ExpeditionBase):
 
 class ExpeditionDetails(ExpeditionRead):
     chief: UserRead
+
+
+class ExpeditionPartial(BaseModel):
+    status: Optional[ExpeditionStatus]

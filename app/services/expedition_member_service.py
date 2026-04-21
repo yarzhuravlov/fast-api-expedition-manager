@@ -49,11 +49,15 @@ class ExpeditionMemberService:
         id: int | None = None,
         user: User | int | None = None,
         expedition: Expedition | int | None = None,
+        load_user: bool = False,
+        load_expedition: bool = False,
     ) -> Sequence[ExpeditionMember]:
         return await self.expedition_member_repo.get(
             id=id,
             user=user,
             expedition=expedition,
+            load_expedition=load_expedition,
+            load_user=load_user,
         )
 
     async def update_status(
@@ -78,3 +82,4 @@ class ExpeditionMemberService:
         )
 
         await self.expedition_member_repo.db.commit()
+        await self.expedition_member_repo.db.refresh(expedition_member)

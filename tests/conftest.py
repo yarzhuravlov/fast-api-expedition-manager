@@ -42,93 +42,93 @@ def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(engine, expire_on_commit=False)
 
 
-async def create_test_db():
+async def _create_test_db_if_not_exists() -> None:
     root_url = TEST_DATABASE_URL.rsplit("/", 1)[0] + "/postgres"
     root_engine = create_async_engine(root_url, isolation_level="AUTOCOMMIT")
-
     db_name = settings.TEST_DB_NAME
 
     async with root_engine.connect() as conn:
-        result = await conn.execute(
-            text(f"SELECT 1 FROM pg_database WHERE datname = '{db_name}'")
+        exists = await conn.scalar(
+            text(f"SELECT 1 FROM pg_database WHERE datname = :name"),
+            {"name": db_name},
         )
-        exists = result.scalar()
         if not exists:
-            await conn.execute(text(f"CREATE DATABASE {db_name}"))
+            await conn.execute(text(f'CREATE DATABASE "{db_name}"'))
 
     await root_engine.dispose()
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True, loop_scope="session")
-async def setup_db(engine: AsyncEngine):
-    await create_test_db()
+async def setup_db(engine: AsyncEngine) -> AsyncGenerator[None, None]:
+    await _create_test_db_if_not_exists()
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
     yield
 
-    await engine.dispose()
-
-    temp_engine = create_async_engine(TEST_DATABASE_URL)
-    async with temp_engine.begin() as conn:
+    async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
 
-    await temp_engine.dispose()
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True, loop_scope="session")
+async def override_db(
+    setup_db, session_factory: async_sessionmaker[AsyncSession]
+):
+    async def test_get_db() -> AsyncGenerator[AsyncSession, None]:
+        async with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = test_get_db
+    yield
+    app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture(autouse=True, loop_scope="function")
+async def clean_db(engine: AsyncEngine) -> AsyncGenerator[None, None]:
+    yield
+    async with engine.begin() as conn:
+        for table in reversed(Base.metadata.sorted_tables):
+            await conn.execute(table.delete())
 
 
 @pytest_asyncio.fixture(loop_scope="function")
 async def db_session(
-    engine: AsyncEngine,
+    session_factory: async_sessionmaker[AsyncSession],
 ) -> AsyncGenerator[AsyncSession, None]:
-    async with engine.connect() as conn:
-        async with conn.begin() as transaction:
-            async with AsyncSession(
-                bind=conn, expire_on_commit=False
-            ) as session:
-                yield session
-
-                await transaction.rollback()
+    async with session_factory() as session:
+        yield session
 
 
-@pytest.fixture
-async def client(
-    db_session: AsyncSession,
-) -> AsyncGenerator[AsyncClient, None]:
-    async def override_get_db():
-        yield db_session
-
-    app.dependency_overrides[get_db] = override_get_db
-
+@pytest_asyncio.fixture(loop_scope="function")
+async def client() -> AsyncGenerator[AsyncClient, None]:
     async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
+        transport=ASGITransport(app=app),
+        base_url="http://test",
     ) as ac:
         yield ac
-
-    app.dependency_overrides.clear()
 
 
 @pytest.fixture
 def user_service(db_session: AsyncSession) -> UserService:
-    user_repo = UserRepository(db=db_session)
-    return UserService(user_repo=user_repo)
+    return UserService(UserRepository(db=db_session))
 
 
 @pytest.fixture
-def expedition_service(db_session: AsyncSession):
-    expedition_repo = ExpeditionRepository(db_session)
-    expedition_member_repo = ExpeditionMemberRepository(db_session)
-
+def expedition_service(db_session: AsyncSession) -> ExpeditionService:
     return ExpeditionService(
-        expedition_repo,
-        expedition_member_repo,
+        ExpeditionRepository(db_session),
+        ExpeditionMemberRepository(db_session),
     )
 
 
 @pytest.fixture
-def expedition_member_service(db_session: AsyncSession):
-    expedition_member_repo = ExpeditionMemberRepository(db_session)
-    return ExpeditionMemberService(expedition_member_repo)
+def expedition_member_service(
+    db_session: AsyncSession,
+) -> ExpeditionMemberService:
+    return ExpeditionMemberService(ExpeditionMemberRepository(db_session))
 
 
 DEFAULT_PASSWORD = "password123"
