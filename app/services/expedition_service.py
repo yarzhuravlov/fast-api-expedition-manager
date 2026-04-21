@@ -58,6 +58,8 @@ class ExpeditionService:
     async def update_expedition_status(
         self, *, expedition: Expedition, new_status: ExpeditionStatus
     ) -> None:
+        await self.expedition_repo.lock_for_update([expedition.id])
+
         try:
             await self._validate_expedition_status_update(
                 expedition, new_status

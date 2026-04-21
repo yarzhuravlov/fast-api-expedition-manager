@@ -49,7 +49,7 @@ async def _create_test_db_if_not_exists() -> None:
 
     async with root_engine.connect() as conn:
         exists = await conn.scalar(
-            text(f"SELECT 1 FROM pg_database WHERE datname = :name"),
+            text("SELECT 1 FROM pg_database WHERE datname = :name"),
             {"name": db_name},
         )
         if not exists:
@@ -129,7 +129,10 @@ def expedition_service(db_session: AsyncSession) -> ExpeditionService:
 def expedition_member_service(
     db_session: AsyncSession,
 ) -> ExpeditionMemberService:
-    return ExpeditionMemberService(ExpeditionMemberRepository(db_session))
+    return ExpeditionMemberService(
+        ExpeditionMemberRepository(db_session),
+        ExpeditionRepository(db_session),
+    )
 
 
 DEFAULT_PASSWORD = "password123"

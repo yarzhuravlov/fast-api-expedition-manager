@@ -374,6 +374,13 @@ async def test_expedition_status_rules(
 
     # change expedition status to READY
 
+    (member1,) = await create_n_members(user_service, 1)
+    expedition_member_1 = await invite_member(
+        client, chief_auth_headers, expedition, member1
+    )
+
+    await accept_invitation(expedition_member_1, client, member1)
+
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
         json={
@@ -396,7 +403,8 @@ async def test_expedition_status_rules(
 
     assert response.status_code == 400
 
-    # expedition status cannot be changed to ACTIVE when less than 2 confirmed members
+    # expedition status cannot be changed to ACTIVE when
+    # less than 2 confirmed members
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
@@ -407,17 +415,6 @@ async def test_expedition_status_rules(
     )
 
     assert response.status_code == 400
-
-    member1, member2, member3 = await create_n_members(user_service, 3)
-    expedition_member_1, expedition_member_2, expedition_member_3 = (
-        await asyncio.gather(
-            invite_member(client, chief_auth_headers, expedition, member1),
-            invite_member(client, chief_auth_headers, expedition, member2),
-            invite_member(client, chief_auth_headers, expedition, member3),
-        )
-    )
-
-    await accept_invitation(expedition_member_1, client, member1)
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
@@ -433,12 +430,40 @@ async def test_expedition_status_rules(
         == "Expedition should have at least 2 confirmed members"
     )
 
-    # cannot be changed to ACTIVE when confirmed > capacity
+
+async def test_expedition_with_confirmed_users_than_capacity(
+    client: AsyncClient,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    user_service: UserService,
+):
+    member1, member2, member3 = await create_n_members(user_service, 3)
+
+    expedition_member_1, expedition_member_2, expedition_member_3 = (
+        await asyncio.gather(
+            invite_member(client, chief_auth_headers, expedition, member1),
+            invite_member(client, chief_auth_headers, expedition, member2),
+            invite_member(client, chief_auth_headers, expedition, member3),
+        )
+    )
 
     await asyncio.gather(
+        accept_invitation(expedition_member_1, client, member1),
         accept_invitation(expedition_member_2, client, member2),
         accept_invitation(expedition_member_3, client, member3),
     )
+
+    response = await client.patch(
+        f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
+        json={
+            "status": ExpeditionStatus.READY.value,
+        },
+        headers=chief_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    # cannot be changed to ACTIVE when confirmed > capacity
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",

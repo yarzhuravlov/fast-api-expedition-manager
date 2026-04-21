@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Sequence
 
 from sqlalchemy import select, update
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.base import ExecutableOption
 
 from app.models.expedition import Expedition

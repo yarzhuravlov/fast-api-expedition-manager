@@ -35,6 +35,16 @@ class ExpeditionRepository(BaseRepository):
             select(Expedition).where(Expedition.id == id)
         )
 
+    async def lock_for_update(self, expedition_ids: list[int]):
+        await self.db.execute(
+            select(Expedition)
+            .where(
+                Expedition.id.in_(expedition_ids),
+            )
+            .with_for_update()
+            .order_by(Expedition.id)
+        )
+
     async def get_chiefs_expedition(
         self,
         expedition: Expedition | int,
