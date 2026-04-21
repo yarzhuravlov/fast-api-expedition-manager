@@ -2,11 +2,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
-from app.api.v1.deps import ChiefsExpedition, ChiefUser
+from app.api.v1.deps import ChiefsExpedition, ChiefUser, CurrentUser
 from app.schemas.expedition import (
     ExpeditionBase,
     ExpeditionDetails,
     ExpeditionPartial,
+    ExpeditionRead,
 )
 from app.schemas.expedition_member import (
     ExpeditionMemberBase,
@@ -42,6 +43,14 @@ async def create_expedition(
     )
 
     return expedition
+
+
+@router.get("/", response_model=list[ExpeditionRead])
+async def get_expeditions(
+    current_user: CurrentUser,
+    expedition_service: Annotated[ExpeditionService, Depends()],
+):
+    return await expedition_service.fetch_all(current_user)
 
 
 @router.post(

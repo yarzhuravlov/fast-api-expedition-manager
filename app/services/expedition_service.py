@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Sequence
 
 from fastapi import Depends, HTTPException, status
 
@@ -44,6 +44,9 @@ class ExpeditionService:
         await self.expedition_repo.db.commit()
 
         return expedition
+
+    async def fetch_all(self, user: User | int) -> Sequence[Expedition]:
+        return (await self.expedition_repo.fetch_all(user=user)).fetchall()
 
     async def get_by_id(self, id: int) -> Expedition | None:
         return await self.expedition_repo.get_by_id(id)
