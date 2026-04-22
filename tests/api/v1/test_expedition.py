@@ -84,6 +84,97 @@ async def test_chief_can_create_expedition(
     assert body["end_at"] is None
 
 
+async def test_expeditions_list(
+    client: AsyncClient,
+    chief_user: User,
+    chief_auth_headers: dict[str, str],
+    user_service: UserService,
+    expedition_service: ExpeditionService,
+):
+    chief_1 = await user_service.create(
+        email="chief_1@email.com",
+        name="chief_1",
+        password=DEFAULT_PASSWORD,
+        role=UserRole.CHIEF,
+    )
+
+    chief_1_auth_headers = await get_auth_headers(client, chief_1)
+
+    (member_1,) = await create_n_members(user_service, 1)
+
+    member_1_auth_headers = await get_auth_headers(client, member_1)
+
+    chief_user_expedition_data = create_expedition_data()
+    chief_user_expedition_data["title"] = "expedition_1"
+    chief_user_expedition_data["start_at"] = datetime.datetime.fromisoformat(
+        chief_user_expedition_data["start_at"]
+    )
+
+    chief_user_expedition = await expedition_service.create(
+        **chief_user_expedition_data,
+        chief=chief_user,
+    )
+
+    chief_1_expedition_data = create_expedition_data()
+    chief_1_expedition_data["title"] = "expedition_1"
+    chief_1_expedition_data["start_at"] = datetime.datetime.fromisoformat(
+        chief_1_expedition_data["start_at"]
+    )
+
+    chief_1_expedition = await expedition_service.create(
+        **chief_user_expedition_data,
+        chief=chief_1,
+    )
+
+    # chief_user gets only chief_user_expedition
+    response = await client.get(
+        EXPEDITIONS_ENDPOINT, headers=chief_auth_headers
+    )
+
+    body = response.json()
+
+    assert len(body) == 1
+    assert body[0]["id"] == chief_user_expedition.id
+
+    # chief_1 gets only chief_1_expedition
+    response = await client.get(
+        EXPEDITIONS_ENDPOINT, headers=chief_1_auth_headers
+    )
+
+    body = response.json()
+
+    assert len(body) == 1
+    assert body[0]["id"] == chief_1_expedition.id
+
+    # member doesn't get any expedition before invitation
+
+    response = await client.get(
+        EXPEDITIONS_ENDPOINT, headers=member_1_auth_headers
+    )
+
+    body = response.json()
+
+    assert len(body) == 0
+
+    # after invitation member get expedition in list
+
+    await invite_member(
+        client,
+        chief_auth_headers,
+        chief_user_expedition,
+        member_1,
+    )
+
+    response = await client.get(
+        EXPEDITIONS_ENDPOINT, headers=member_1_auth_headers
+    )
+
+    body = response.json()
+
+    assert len(body) == 1
+    assert body[0]["id"] == chief_user_expedition.id
+
+
 async def test_member_cant_create_expedition(
     client: AsyncClient,
     member_auth_headers: dict[str, str],
