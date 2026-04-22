@@ -1,5 +1,6 @@
 import asyncio
 import datetime
+from re import A
 from typing import Any
 
 from httpx import AsyncClient
@@ -311,7 +312,7 @@ async def test_chief_can_update_expedition_status(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
@@ -321,7 +322,7 @@ async def test_chief_can_update_expedition_status(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
@@ -331,7 +332,7 @@ async def test_chief_can_update_expedition_status(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
 
 async def test_expedition_status_rules(
@@ -390,7 +391,7 @@ async def test_expedition_status_rules(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     # expedition status cannot be changed to FINISHED from READY
 
@@ -462,7 +463,7 @@ async def test_expedition_with_confirmed_users_than_capacity(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     # cannot be changed to ACTIVE when confirmed > capacity
 
@@ -523,7 +524,7 @@ async def test_if_confirmed_members_in_active_expedition(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition.id}/",
@@ -531,7 +532,7 @@ async def test_if_confirmed_members_in_active_expedition(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition_2.id}/",
@@ -539,7 +540,7 @@ async def test_if_confirmed_members_in_active_expedition(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition_2.id}/",
@@ -596,7 +597,7 @@ async def test_cannot_made_two_expeditions_with_members_active_simultaneously(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     response = await client.patch(
         f"{EXPEDITIONS_ENDPOINT}{expedition_2.id}/",
@@ -604,7 +605,7 @@ async def test_cannot_made_two_expeditions_with_members_active_simultaneously(
         headers=chief_auth_headers,
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     responses = await asyncio.gather(
         client.patch(
@@ -622,5 +623,5 @@ async def test_cannot_made_two_expeditions_with_members_active_simultaneously(
     status_codes = [r.status_code for r in responses]
 
     assert len(status_codes) == 2
-    assert 200 in status_codes
+    assert 204 in status_codes
     assert 400 in status_codes

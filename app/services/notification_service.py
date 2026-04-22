@@ -88,12 +88,10 @@ class NotificationService:
             expedition_repo = ExpeditionRepository(db)
             expedition_member_repo = ExpeditionMemberRepository(db)
 
-            [confirmed_expedition_members, expedition] = await asyncio.gather(
-                expedition_member_repo.get_confirmed_members_of_expedition(
-                    expedition_id
-                ),
-                expedition_repo.get_by_id(expedition_id),
+            confirmed_expedition_members = await expedition_member_repo.get_confirmed_members_of_expedition(
+                expedition_id
             )
+            expedition = await expedition_repo.get_by_id(expedition_id)
 
             assert isinstance(confirmed_expedition_members, list)
             assert isinstance(expedition, Expedition)
