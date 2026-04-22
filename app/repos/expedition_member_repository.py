@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Sequence
 
-from sqlalchemy import select, update
+from sqlalchemy import ScalarResult, select, update
 from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.base import ExecutableOption
 
@@ -32,6 +32,24 @@ class ExpeditionMemberRepository(BaseRepository):
         await self.db.flush()
 
         return expedition_member
+
+    async def fetch_all(
+        self,
+        *,
+        user: User | int | None = None,
+    ) -> ScalarResult[ExpeditionMember]:
+
+        stmt = select(ExpeditionMember)
+
+        if user is not None:
+            user_id = user if isinstance(user, int) else user.id
+            stmt = stmt.where(
+                ExpeditionMember.user_id == user_id,
+            )
+
+        stmt = stmt.distinct()
+
+        return await self.db.scalars(stmt)
 
     async def get(
         self,

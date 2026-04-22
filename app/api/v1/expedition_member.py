@@ -2,10 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
-from app.api.v1.deps import MembersInvitation
+from app.api.v1.deps import MemberUser, MembersInvitation
 from app.schemas.expedition_member import (
     ExpeditionMemberDetails,
     ExpeditionMemberPartial,
+    ExpeditionMemberRead,
 )
 from app.services.expedition_member_service import ExpeditionMemberService
 from app.services.notification_service import (
@@ -15,6 +16,14 @@ from app.services.notification_service import (
 
 
 router = APIRouter(prefix="/expedition_members", tags=["expedition members"])
+
+
+@router.get("/", response_model=list[ExpeditionMemberRead])
+async def get_expedition_members(
+    member_user: MemberUser,
+    expedition_member_service: Annotated[ExpeditionMemberService, Depends()],
+):
+    return await expedition_member_service.fetch_all(member_user)
 
 
 @router.patch(

@@ -1,6 +1,5 @@
 import asyncio
 import datetime
-from re import A
 from typing import Any
 
 from httpx import AsyncClient
@@ -173,6 +172,46 @@ async def test_expeditions_list(
 
     assert len(body) == 1
     assert body[0]["id"] == chief_user_expedition.id
+
+
+async def test_expedition_members_list(
+    client: AsyncClient,
+    chief_auth_headers: dict[str, str],
+    expedition: Expedition,
+    user_service: UserService,
+):
+    member_1, member_2 = await create_n_members(user_service, 2)
+
+    member_1_auth_headers = await get_auth_headers(client, member_1)
+
+    # chief cannot get members list
+
+    response = await client.get(
+        EXPEDITION_MEMBER_ENDPOINT, headers=chief_auth_headers
+    )
+
+    assert response.status_code == 403
+
+    # member get only expedition member records where user_id == member.id
+
+    expedition_member_1_id = await invite_member(
+        client, chief_auth_headers, expedition, member_1
+    )
+
+    await invite_member(client, chief_auth_headers, expedition, member_2)
+
+    response = await client.get(
+        EXPEDITION_MEMBER_ENDPOINT,
+        headers=member_1_auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert len(body) == 1
+    assert body[0]["id"] == expedition_member_1_id
+    assert body[0]["user_id"] == member_1.id
 
 
 async def test_member_cant_create_expedition(

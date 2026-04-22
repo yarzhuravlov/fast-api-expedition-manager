@@ -71,6 +71,11 @@ class ExpeditionMemberService:
             load_user=load_user,
         )
 
+    async def fetch_all(self, user: User | int) -> Sequence[ExpeditionMember]:
+        return (
+            await self.expedition_member_repo.fetch_all(user=user)
+        ).fetchall()
+
     async def update_status(
         self,
         expedition_member: ExpeditionMember,
