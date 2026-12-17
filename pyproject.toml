@@ -1,7 +1,7 @@
 [project]
 name = "fastapi-backend-template"
 version = "0.1.0"
-description = "fastapi-backend-template"
+description = "Reusable FastAPI backend template with async SQLAlchemy, PostgreSQL, JWT authentication, and testing."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
