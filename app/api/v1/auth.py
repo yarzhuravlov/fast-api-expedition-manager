@@ -6,7 +6,6 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.schemas.auth import TokenResponse
 from app.services.auth_service import AuthService
 
-
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 

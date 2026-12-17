@@ -1,15 +1,10 @@
 import enum
-from typing import TYPE_CHECKING
 
 from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.mixins import TimestampMixin
 from app.models.base import Base
-
-if TYPE_CHECKING:
-    from app.models.expedition import Expedition
-    from app.models.expedition_member import ExpeditionMember
+from app.models.mixins import TimestampMixin
 
 
 class UserRole(enum.Enum):
@@ -26,15 +21,3 @@ class User(TimestampMixin, Base):
     role: Mapped[UserRole] = mapped_column()
 
     hashed_password: Mapped[str] = mapped_column(nullable=True)
-
-    expeditions_as_a_chief: Mapped[list["Expedition"]] = relationship(
-        back_populates="chief"
-    )
-    member_records: Mapped[list["ExpeditionMember"]] = relationship(
-        back_populates="user"
-    )
-    expeditions_as_a_member: Mapped[list["Expedition"]] = relationship(
-        secondary="expedition_members",
-        back_populates="members",
-        viewonly=True,
-    )

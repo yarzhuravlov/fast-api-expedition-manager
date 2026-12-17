@@ -1,6 +1,7 @@
 import asyncio
 import json
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 from fastapi import WebSocket
 
@@ -33,7 +34,7 @@ class ConnectionManager:
                         },
                     ),
                 )
-            except Exception:
+            except Exception: # noqa: BLE001
                 self.disconnect(user_id)
 
     async def broadcast_to_users(

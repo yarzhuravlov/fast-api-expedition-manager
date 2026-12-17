@@ -1,10 +1,9 @@
 import asyncio
 import json
 
-import websockets
 import httpx
 import typer
-
+import websockets
 
 cli = typer.Typer()
 

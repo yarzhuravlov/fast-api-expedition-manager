@@ -13,7 +13,6 @@ from fastapi import (
 from app.core.websocket import manager
 from app.services.auth_service import AuthService
 
-
 router = APIRouter(prefix="/ws", tags=["ws"])
 
 
@@ -33,7 +32,7 @@ async def websocket_endpoint(
             return
 
         user = await auth_service.get_current_user(token)
-    except (asyncio.TimeoutError, HTTPException):
+    except (TimeoutError, HTTPException):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 

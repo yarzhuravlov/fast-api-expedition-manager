@@ -1,8 +1,8 @@
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 import pytest
-from httpx import AsyncClient, ASGITransport
 import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import NullPool, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -11,16 +11,12 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from app.app import app
 from app.core.config import settings
 from app.core.database import get_db, get_session_factory
-from app.app import app
 from app.models.base import Base
 from app.models.user import User, UserRole
-from app.repos.expedition_member_repository import ExpeditionMemberRepository
-from app.repos.expedition_repository import ExpeditionRepository
 from app.repos.user_repository import UserRepository
-from app.services.expedition_member_service import ExpeditionMemberService
-from app.services.expedition_service import ExpeditionService
 from app.services.user_service import UserService
 
 TEST_DATABASE_URL = settings.TEST_DATABASE_URL
@@ -118,25 +114,6 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
 @pytest.fixture
 def user_service(db_session: AsyncSession) -> UserService:
     return UserService(UserRepository(db=db_session))
-
-
-@pytest.fixture
-def expedition_service(db_session: AsyncSession) -> ExpeditionService:
-    return ExpeditionService(
-        ExpeditionRepository(db_session),
-        ExpeditionMemberRepository(db_session),
-        UserRepository(db=db_session),
-    )
-
-
-@pytest.fixture
-def expedition_member_service(
-    db_session: AsyncSession,
-) -> ExpeditionMemberService:
-    return ExpeditionMemberService(
-        ExpeditionMemberRepository(db_session),
-        ExpeditionRepository(db_session),
-    )
 
 
 DEFAULT_PASSWORD = "password123"
