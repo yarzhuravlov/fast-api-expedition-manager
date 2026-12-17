@@ -5,7 +5,7 @@ import typer
 
 from app.core.database import AsyncSessionLocal
 from app.core.security import hash_password
-from app.models.user import User, UserRole
+from app.models.user import User
 
 cli = typer.Typer()
 
@@ -13,19 +13,17 @@ cli = typer.Typer()
 @cli.command()
 def create_user(
     email: Annotated[str, typer.Option(..., prompt=True)],
-    role: Annotated[UserRole, typer.Option(..., prompt=True)],
     password: Annotated[
         str, typer.Option(..., prompt=True, hide_input=True, confirmation_prompt=True)
     ],
 ):
-    asyncio.run(_create_user(email, role, password))
+    asyncio.run(_create_user(email, password))
 
 
-async def _create_user(email: str, role: UserRole, password: str):
+async def _create_user(email: str, password: str):
     user = User(
         email=email,
         name=email.split("@")[0],
-        role=role,
         hashed_password=hash_password(password),
     )
 

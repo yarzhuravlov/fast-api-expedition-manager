@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.repos.base import BaseRepository
 
 
@@ -10,13 +10,11 @@ class UserRepository(BaseRepository):
         *,
         email: str,
         name: str,
-        role: UserRole,
         hashed_password: str,
     ):
         user = User(
             email=email,
             name=name,
-            role=role,
             hashed_password=hashed_password,
         )
 

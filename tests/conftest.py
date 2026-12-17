@@ -15,7 +15,7 @@ from app.app import app
 from app.core.config import settings
 from app.core.database import get_db, get_session_factory
 from app.models.base import Base
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.repos.user_repository import UserRepository
 from app.services.user_service import UserService
 
@@ -70,9 +70,7 @@ async def setup_db(engine: AsyncEngine) -> AsyncGenerator[None, None]:
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True, loop_scope="session")
-async def override_db(
-    setup_db, session_factory: async_sessionmaker[AsyncSession]
-):
+async def override_db(setup_db, session_factory: async_sessionmaker[AsyncSession]):
     async def test_get_db() -> AsyncGenerator[AsyncSession, None]:
         async with session_factory() as session:
             yield session
@@ -120,21 +118,19 @@ DEFAULT_PASSWORD = "password123"
 
 
 @pytest.fixture
-async def chief_user(user_service: UserService) -> User:
+async def user_1(user_service: UserService) -> User:
     return await user_service.create(
-        email="chief@test.com",
-        name="Chief User",
-        role=UserRole.CHIEF,
+        email="user_1@test.com",
+        name="User 1",
         password=DEFAULT_PASSWORD,
     )
 
 
 @pytest.fixture
-async def member_user(user_service: UserService) -> User:
+async def user_2(user_service: UserService) -> User:
     return await user_service.create(
-        email="member@test.com",
-        name="Member User",
-        role=UserRole.MEMBER,
+        email="user_2@test.com",
+        name="User 2",
         password=DEFAULT_PASSWORD,
     )
 
@@ -154,15 +150,13 @@ async def get_auth_headers(
 
 
 @pytest.fixture
-async def chief_auth_headers(
-    client: AsyncClient, chief_user: User
-) -> dict[str, str]:
-    return await get_auth_headers(client, chief_user)
+async def user_1_auth_headers(client: AsyncClient, user_1: User) -> dict[str, str]:
+    return await get_auth_headers(client, user_1)
 
 
 @pytest.fixture
-async def member_auth_headers(
+async def user_2_auth_headers(
     client: AsyncClient,
-    member_user: User,
+    user_2: User,
 ) -> dict[str, str]:
-    return await get_auth_headers(client, member_user)
+    return await get_auth_headers(client, user_2)

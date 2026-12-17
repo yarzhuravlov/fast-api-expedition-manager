@@ -5,11 +5,11 @@ from app.models.user import User
 LOGIN_ENDPOINT = "/v1/auth/login"
 
 
-async def test_login_success(client: AsyncClient, chief_user: User):
+async def test_login_success(client: AsyncClient, user_1: User):
     response = await client.post(
         LOGIN_ENDPOINT,
         data={
-            "username": chief_user.email,
+            "username": user_1.email,
             "password": "password123",
         },
     )
@@ -20,18 +20,18 @@ async def test_login_success(client: AsyncClient, chief_user: User):
     assert body["token_type"] == "bearer"
 
 
-async def test_login_wrong_password(client: AsyncClient, chief_user: User):
+async def test_login_wrong_password(client: AsyncClient, user_1: User):
     response = await client.post(
         LOGIN_ENDPOINT,
         data={
-            "username": chief_user.email,
+            "username": user_1.email,
             "password": "wrongpassword",
         },
     )
     assert response.status_code == 401
 
 
-async def test_login_unknown_email(client: AsyncClient, chief_user: User):
+async def test_login_unknown_email(client: AsyncClient, user_1: User):
     response = await client.post(
         LOGIN_ENDPOINT,
         data={
