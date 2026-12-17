@@ -13,4 +13,4 @@ class User(TimestampMixin, Base):
     email: Mapped[str] = mapped_column(unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
 
-    hashed_password: Mapped[str] = mapped_column(nullable=True)
+    hashed_password: Mapped[str] = mapped_column()

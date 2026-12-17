@@ -3,7 +3,7 @@ from collections.abc import AsyncGenerator
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import NullPool, text
+from sqlalchemy import URL, NullPool, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -39,7 +39,14 @@ def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
 
 
 async def _create_test_db_if_not_exists() -> None:
-    root_url = TEST_DATABASE_URL.rsplit("/", 1)[0] + "/postgres"
+    root_url = URL.create(
+        TEST_DATABASE_URL.drivername,
+        username=TEST_DATABASE_URL.username,
+        password=TEST_DATABASE_URL.password,
+        database="postgres",
+        host=TEST_DATABASE_URL.host,
+        port=TEST_DATABASE_URL.port,
+    )
     root_engine = create_async_engine(root_url, isolation_level="AUTOCOMMIT")
     db_name = settings.TEST_DB_NAME
 
