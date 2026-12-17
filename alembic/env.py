@@ -10,7 +10,10 @@ from app.models import *
 from app.models.base import Base
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+config.set_main_option(
+    "sqlalchemy.url",
+    settings.DATABASE_URL.render_as_string(hide_password=False),
+)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
